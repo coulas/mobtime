@@ -13,7 +13,9 @@ import Lib.Toaster exposing (Toast, Toasts)
 import Model.Events
 import Model.Mob
 import Model.MobName exposing (MobName)
+import Model.Sounds exposing (Sounds)
 import Pages.Mob.Routing
+import Random exposing (Generator)
 import Routing
 import Task
 import Time
@@ -93,6 +95,9 @@ type Msg
     | CheckSound
     | JoinMob MobName
     | ReceivedEvent Model.Events.Event
+    | ReceivedHistory (List Model.Events.Event)
+    | SoundsScrambled Sounds
+    | RefreshSounds (Generator Sounds)
     | Tick Time.Posix
 
 
@@ -168,7 +173,21 @@ update_ msg model =
                 Just mob ->
                     let
                         ( updated, command ) =
-                            Model.Mob.evolve event mob
+                            Model.Mob.evolve event { onSoundScrambled = SoundsScrambled } mob
+                    in
+                    ( { model | mob = Just updated }
+                    , command
+                    )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        ReceivedHistory eventsResults ->
+            case model.mob of
+                Just mob ->
+                    let
+                        ( updated, command ) =
+                            Model.Mob.evolveMany eventsResults { onSoundScrambled = SoundsScrambled } mob
                     in
                     ( { model | mob = Just updated }
                     , command
@@ -179,6 +198,19 @@ update_ msg model =
 
         Tick now ->
             ( { model | lastKnownTime = now }, Cmd.none )
+
+        SoundsScrambled sounds ->
+            case model.mob of
+                Just mob ->
+                    ( { model | mob = Just <| Model.Mob.withSounds sounds mob }
+                    , Cmd.none
+                    )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        RefreshSounds generator ->
+            ( model, Random.generate SoundsScrambled generator )
 
 
 toast : Toast -> Effect Msg msg
@@ -220,6 +252,7 @@ subscriptions shared =
         , Lib.Konami.subscriptions shared.konami
             |> Sub.map KonamiMsg
         , Model.Events.receiveOne <| Model.Events.fromJson >> ReceivedEvent
+        , Model.Events.receiveHistory <| List.map Model.Events.fromJson >> ReceivedHistory
         , Lib.Alarm.onPlaying SoundOn
         , if shared.soundOn then
             Sub.none

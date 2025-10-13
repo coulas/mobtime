@@ -88,7 +88,7 @@ view shared model =
     , modal = Nothing
     , body =
         Pages.Mob.Settings.PageView.view
-            { currentPlaylist = model.soundProfile
+            { currentPlaylist = model.sounds.profile
             , devMode = shared.devMode
             , mob = model.name
             , onBack = Back

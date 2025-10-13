@@ -13,6 +13,10 @@ import Test exposing (Test, describe, test)
 import Time
 
 
+type FakeMessages
+    = Noop
+
+
 suite : Test
 suite =
     describe "Peers shared state"
@@ -23,7 +27,7 @@ suite =
                         ( state, _ ) =
                             Model.MobName.MobName "awesome"
                                 |> Model.Mob.init
-                                |> Model.Mob.evolve (Clock <| turnOnAt midnight)
+                                |> Model.Mob.evolve (Clock <| turnOnAt midnight) { onSoundScrambled = always Noop }
                     in
                     state.pomodoro
                         |> Expect.equal
@@ -39,9 +43,9 @@ suite =
                         ( state, _ ) =
                             Model.MobName.MobName "awesome"
                                 |> Model.Mob.init
-                                |> Model.Mob.evolve (Clock <| turnOnAt midnight)
-                                |> Model.Mob.evolve_ (Clock <| Stopped)
-                                |> Model.Mob.evolve_ (Clock <| turnOnAt <| minutesPast 10 midnight)
+                                |> Model.Mob.evolve (Clock <| turnOnAt midnight) { onSoundScrambled = always Noop }
+                                |> Model.Mob.evolve_ (Clock <| Stopped) { onSoundScrambled = always Noop }
+                                |> Model.Mob.evolve_ (Clock <| turnOnAt <| minutesPast 10 midnight) { onSoundScrambled = always Noop }
                     in
                     state.pomodoro
                         |> Expect.equal
@@ -57,8 +61,8 @@ suite =
                         ( state, _ ) =
                             Model.MobName.MobName "awesome"
                                 |> Model.Mob.init
-                                |> Model.Mob.evolve (Clock <| turnOnAt midnight)
-                                |> Model.Mob.evolve_ PomodoroStopped
+                                |> Model.Mob.evolve (Clock <| turnOnAt midnight) { onSoundScrambled = always Noop }
+                                |> Model.Mob.evolve_ PomodoroStopped { onSoundScrambled = always Noop }
                     in
                     state.pomodoro
                         |> Expect.equal Clock.Off
@@ -70,7 +74,7 @@ suite =
                         ( _, command ) =
                             Model.MobName.MobName "awesome"
                                 |> Model.Mob.init
-                                |> Model.Mob.evolveMany []
+                                |> Model.Mob.evolveMany [] { onSoundScrambled = always Noop }
                     in
                     command
                         |> Expect.equal Cmd.none
@@ -107,6 +111,7 @@ suite =
                                     , Clock <| turnOnAt midnight
                                     , Clock Stopped
                                     ]
+                                    { onSoundScrambled = always Noop }
                     in
                     state
                         |> Model.Mob.assignRoles

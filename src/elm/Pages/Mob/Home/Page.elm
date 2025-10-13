@@ -23,6 +23,7 @@ import Model.Clock as Clock exposing (ClockState(..))
 import Model.Events
 import Model.Mob
 import Model.MobName exposing (MobName)
+import Model.Sounds exposing (Sounds)
 import Pages.Mob.Routing
 import Random
 import Routing
@@ -149,11 +150,16 @@ update shared mob msg model =
 
         StartTurn ->
             ( model
-            , Time.now
-                |> Task.map
-                    (\now -> ( now, selectSound now mob.soundProfile ))
-                |> Task.perform StartWith
-                |> Effect.fromCmd
+            , Model.Sounds.pickSound mob.sounds
+                |> (\( pick, soundsGenerator ) ->
+                        Effect.batch
+                            [ Effect.fromShared (Shared.RefreshSounds soundsGenerator)
+                            , Time.now
+                                |> Task.map (\now -> ( now, pick ))
+                                |> Task.perform StartWith
+                                |> Effect.fromCmd
+                            ]
+                   )
             )
 
         StartWith ( now, sound ) ->
@@ -180,16 +186,6 @@ update shared mob msg model =
             , Components.Mobbers.Component.update shared mob subMsg
                 |> Effect.map MobbersMsg
             )
-
-
-selectSound : Time.Posix -> Sounds.Profile -> Sounds.Sound
-selectSound now profile =
-    Random.step (Sounds.pick profile)
-        (now
-            |> Time.posixToMillis
-            |> Random.initialSeed
-        )
-        |> Tuple.first
 
 
 
@@ -288,7 +284,7 @@ body mob model =
         ]
         [ clockArea mob model
         , Components.Mobbers.Component.view mob |> Html.map MobbersMsg
-        , Components.Playlist.View.view mob.soundProfile
+        , Components.Playlist.View.view mob.sounds.profile
         ]
 
 

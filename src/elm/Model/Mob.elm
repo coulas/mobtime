@@ -1,4 +1,4 @@
-module Model.Mob exposing (Mob, TimePassedResult, assignRoles, evolve, evolveMany, evolve_, init, timePassed)
+module Model.Mob exposing (Mob, TimePassedResult, assignRoles, evolve, evolveMany, evolve_, init, timePassed, withSounds)
 
 import Lib.Alarm
 import Lib.Duration as Duration exposing (Duration)
@@ -10,6 +10,8 @@ import Model.Mobber exposing (Mobber)
 import Model.Mobbers as Mobbers exposing (Mobbers)
 import Model.Role exposing (Role)
 import Model.Roles
+import Model.Sounds as Sounds exposing (Sounds)
+import Random
 import Sounds
 import Time
 
@@ -22,7 +24,7 @@ type alias Mob =
     , pomodoroLength : Duration
     , mobbers : Mobbers
     , roles : Model.Roles.Roles
-    , soundProfile : Sounds.Profile
+    , sounds : Sounds
     , extremeMode : Bool
     }
 
@@ -36,9 +38,14 @@ init mob =
     , pomodoroLength = defaultPomodoroLength
     , mobbers = Mobbers.empty
     , roles = Model.Roles.default
-    , soundProfile = Sounds.ClassicWeird
+    , sounds = Sounds.init Sounds.ClassicWeird
     , extremeMode = False
     }
+
+
+withSounds : Sounds -> Mob -> Mob
+withSounds sounds mob =
+    { mob | sounds = sounds }
 
 
 defaultTurnLength : Duration
@@ -68,13 +75,17 @@ timePassed now state =
     }
 
 
-evolve : Events.Event -> Mob -> ( Mob, Cmd msg )
-evolve event state =
-    evolve_ event ( state, Cmd.none )
+evolve : Events.Event -> Msgs msg -> Mob -> ( Mob, Cmd msg )
+evolve event msgs state =
+    evolve_ event msgs ( state, Cmd.none )
 
 
-evolve_ : Events.Event -> ( Mob, Cmd msg ) -> ( Mob, Cmd msg )
-evolve_ event ( state, previousCommand ) =
+type alias Msgs msg =
+    { onSoundScrambled : Sounds -> msg }
+
+
+evolve_ : Events.Event -> Msgs msg -> ( Mob, Cmd msg ) -> ( Mob, Cmd msg )
+evolve_ event msgs ( state, previousCommand ) =
     case event of
         Events.Clock clockEvent ->
             evolveClock clockEvent state
@@ -110,8 +121,16 @@ evolve_ event ( state, previousCommand ) =
             )
 
         Events.SelectedMusicProfile profile ->
-            ( { state | soundProfile = profile }
-            , previousCommand
+            let
+                sounds =
+                    Sounds.init profile
+            in
+            ( { state | sounds = sounds }
+            , Cmd.batch
+                [ Sounds.scramble sounds
+                    |> Random.generate msgs.onSoundScrambled
+                , previousCommand
+                ]
             )
 
         Events.Unknown _ ->
@@ -135,19 +154,19 @@ evolve_ event ( state, previousCommand ) =
             )
 
 
-evolveMany : List Events.Event -> Mob -> ( Mob, Cmd msg )
-evolveMany events model =
-    evolveMany_ events ( model, Cmd.none )
+evolveMany : List Events.Event -> Msgs msg -> Mob -> ( Mob, Cmd msg )
+evolveMany events msgs model =
+    evolveMany_ events msgs ( model, Cmd.none )
 
 
-evolveMany_ : List Events.Event -> ( Mob, Cmd msg ) -> ( Mob, Cmd msg )
-evolveMany_ events previous =
+evolveMany_ : List Events.Event -> Msgs msg -> ( Mob, Cmd msg ) -> ( Mob, Cmd msg )
+evolveMany_ events msgs previous =
     case uncons events of
         ( Nothing, _ ) ->
             previous
 
         ( Just first, others ) ->
-            evolveMany_ others (evolve_ first previous)
+            evolveMany_ others msgs (evolve_ first msgs previous)
 
 
 evolveClock : Events.ClockEvent -> Mob -> ( Mob, Cmd msg )

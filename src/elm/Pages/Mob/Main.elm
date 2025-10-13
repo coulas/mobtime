@@ -94,8 +94,6 @@ initSubPage route shared =
 
 type Msg
     = PageMsg PageMsg
-    | ReceivedEvent Model.Events.Event
-    | ReceivedHistory (List Model.Events.Event)
     | Tick Time.Posix
     | RouteChanged Pages.Mob.Routing.Route
 
@@ -120,24 +118,6 @@ update shared msg model =
         PageMsg pageMsg ->
             updatePage pageMsg model shared
                 |> Tuple.mapSecond (Effect.map PageMsg)
-
-        ReceivedEvent event ->
-            let
-                ( updated, command ) =
-                    Model.Mob.evolve event model.mob
-            in
-            ( { model | mob = updated }
-            , Effect.fromCmd command
-            )
-
-        ReceivedHistory eventsResults ->
-            let
-                ( updated, command ) =
-                    Model.Mob.evolveMany eventsResults model.mob
-            in
-            ( { model | mob = updated }
-            , Effect.fromCmd command
-            )
 
         Tick now ->
             let
@@ -217,9 +197,7 @@ updatePage pageMsg model shared =
 subscriptions : Model -> Sub Msg
 subscriptions model =
     Sub.batch
-        [ Model.Events.receiveOne <| Model.Events.fromJson >> ReceivedEvent
-        , Model.Events.receiveHistory <| List.map Model.Events.fromJson >> ReceivedHistory
-        , pageSubscriptions model
+        [ pageSubscriptions model
         , case ( Model.Clock.isOn model.mob.clock, Model.Clock.isOn model.mob.pomodoro ) of
             ( True, _ ) ->
                 Pages.Mob.Home.Page.turnRefreshRate

@@ -6,13 +6,12 @@ module Sounds exposing
     , code
     , default
     , fromCode
-    , pick
     , poster
+    , soundsOf
     , title
     )
 
 import Dict
-import Random
 
 
 type alias Sound =
@@ -116,12 +115,6 @@ fromCode string =
 default : Sound
 default =
     "classic-weird/celebration.mp3"
-
-
-pick : Profile -> Random.Generator Sound
-pick profile =
-    soundsOf profile
-        |> (\( d, list ) -> Random.uniform d list)
 
 
 soundsOf : Profile -> ( Sound, List Sound )
